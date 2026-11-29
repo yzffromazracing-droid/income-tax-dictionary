@@ -25,6 +25,7 @@
   --c-nenmatsu: #a8323e;
   --c-dict: #2f3b4c;
   --c-zeiritsu: #0b6aa2;
+  --c-keisan: #2e6b3a;
   --font-body: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
   --font-display: "Zen Old Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
@@ -34,14 +35,14 @@
   :root:not([data-theme="light"]) {
     --bg: #111720; --surface: #19212c; --ink: #e6ebf2; --muted: #9aa6b6; --line: #2c3746;
     --accent: #8fb4ec; --accent-soft: #22324a; --mark: #6b5310; --mark-ink: #fff6dc;
-    --c-hikazei: #5fd1bf; --c-kubun: #8fb4ec; --c-shotoku: #f0ae66; --c-zeigaku: #e09ad2; --c-tsutatsu: #b9c98a; --c-aoiro: #a9adf5; --c-kiji: #e8b653; --c-nenmatsu: #f2939b; --c-dict: #c9d3df; --c-zeiritsu: #7cc8f0;
+    --c-hikazei: #5fd1bf; --c-kubun: #8fb4ec; --c-shotoku: #f0ae66; --c-zeigaku: #e09ad2; --c-tsutatsu: #b9c98a; --c-aoiro: #a9adf5; --c-kiji: #e8b653; --c-nenmatsu: #f2939b; --c-dict: #c9d3df; --c-zeiritsu: #7cc8f0; --c-keisan: #8fd19b;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #111720; --surface: #19212c; --ink: #e6ebf2; --muted: #9aa6b6; --line: #2c3746;
   --accent: #8fb4ec; --accent-soft: #22324a; --mark: #6b5310; --mark-ink: #fff6dc;
-  --c-hikazei: #5fd1bf; --c-kubun: #8fb4ec; --c-shotoku: #f0ae66; --c-zeigaku: #e09ad2; --c-tsutatsu: #b9c98a; --c-aoiro: #a9adf5; --c-kiji: #e8b653; --c-nenmatsu: #f2939b; --c-dict: #c9d3df; --c-zeiritsu: #7cc8f0;
+  --c-hikazei: #5fd1bf; --c-kubun: #8fb4ec; --c-shotoku: #f0ae66; --c-zeigaku: #e09ad2; --c-tsutatsu: #b9c98a; --c-aoiro: #a9adf5; --c-kiji: #e8b653; --c-nenmatsu: #f2939b; --c-dict: #c9d3df; --c-zeiritsu: #7cc8f0; --c-keisan: #8fd19b;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -200,6 +201,7 @@ mark { background: var(--mark); color: var(--mark-ink); border-radius: 2px; padd
 .tbl.zr td.rate { font-weight: 700; color: var(--c); white-space: nowrap; }
 .tbl.zr table { min-width: 640px; }
 .tbl.zr td:first-child { min-width: 12em; }
+.tbl.zr.ks td.rate { white-space: normal; min-width: 14em; }
 .tbl.zr .src { font-family: var(--font-mono); font-size: 11.5px; white-space: nowrap; }
 /* 源泉徴収税額表 */
 .zh-lead { margin: 0 0 12px; max-width: 72ch; }
@@ -285,8 +287,9 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
   var CATS = DATA.categories;
   // 上のタブは「辞書｜国税庁の記事｜通達」。税率・非課税〜税額控除は辞書タブの中だけにあり、
   // 辞書タブの下のタブ（d-<カテゴリ>）→ そのカテゴリの下のタブ → さらに下のタブ と絞り込む
+  var KEISAN = { id: "keisan", name: "計算の仕方", color: "keisan", subtabs: [] };
   var ZEIRITSU = { id: "zeiritsu", name: "税率", color: "zeiritsu", subtabs: [] };
-  var ALLCATS = [ZEIRITSU].concat(CATS);
+  var ALLCATS = [KEISAN, ZEIRITSU].concat(CATS);
   var TOP_IDS = ["kiji", "tsutatsu"];
   var DICT = { id: "dict", name: "辞書", color: "dict",
     // 国税庁の記事・通達は上のタブにあるので、辞書タブの下のタブには出さない（項目は「全体」に含める）
@@ -652,7 +655,7 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
     renderTabs(counts);
     fixPath();
     var pool = state.cat === "dict" ? r.all : r.all.filter(function (x) { return x.it.cat === state.cat; });
-    // 辞書タブで検索していないときは、カテゴリの順（税率 → 非課税 → … → 通達）に並べる
+    // 辞書タブで検索していないときは、カテゴリの順（計算の仕方 → 税率 → 非課税 → … → 通達）に並べる
     if (state.cat === "dict" && !toks.length) pool = pool.slice().sort(function (a, b) { return CAT_ORDER[a.it.cat] - CAT_ORDER[b.it.cat]; });
     // 下のタブの段ごとに件数を数えて表示し、選んでいるもので絞り込む
     var R = rows(), levels = [], shown = pool;
@@ -914,14 +917,14 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
   }
   function zeiritsuHtml(it) {
     var h = '<p class="zh-lead">' + esc(it.summary) + "</p>";
-    h += '<div class="tbl zr"><table><thead><tr>' + it.head.concat(["出典"]).map(function (c) { return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    h += '<div class="tbl zr' + (it.cat === "keisan" ? " ks" : "") + '"><table><thead><tr>' + it.head.concat(["出典"]).map(function (c) { return "<th>" + esc(c) + "</th>"; }).join("") + "</tr></thead><tbody>";
     it.rows.forEach(function (r) {
       h += "<tr><td>" + esc(r.label) + '</td><td class="rate">' + esc(r.rate) + "</td><td>" + esc(r.note) + "</td><td>" + srcLink(r) + "</td></tr>";
     });
     h += "</tbody></table></div>";
     if (it.notes.length) h += '<div class="body examples"><ul>' + it.notes.map(function (n) { return "<li>" + esc(n.text) + " " + srcLink(n) + "</li>"; }).join("") + "</ul></div>";
-    var others = ITEMS.filter(function (x) { return x.kind === "zeiritsu" && x.id !== it.id; });
-    h += '<div class="body"><h3>ほかの税率</h3><ul>' + others.map(function (x) { return '<li><a href="#' + x.id + '" data-jump="' + x.id + '">' + esc(x.term) + "</a></li>"; }).join("") + "</ul></div>";
+    var others = ITEMS.filter(function (x) { return x.kind === "zeiritsu" && x.cat === it.cat && x.id !== it.id; });
+    h += '<div class="body"><h3>' + (it.cat === "keisan" ? "ほかの計算の仕方" : "ほかの税率") + '</h3><ul>' + others.map(function (x) { return '<li><a href="#' + x.id + '" data-jump="' + x.id + '">' + esc(x.term) + "</a></li>"; }).join("") + "</ul></div>";
     return h;
   }
   function renderDetail() {
