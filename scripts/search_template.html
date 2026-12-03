@@ -536,6 +536,68 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
     });
   }
 
+  // ---- 法令の条文番号のリンク ----
+  // 「第二十八条の二」などを、同じ法令（または「法」「令」「規則」「所得税法」などで示された法令）の条へのリンクにする。
+  // 「学校教育法第一条」のように他の法令の条は、リンクにしない。
+  var KNUM = { "〇": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9 };
+  function kanjiNum(k) {
+    var total = 0, cur = 0;
+    for (var i = 0; i < k.length; i++) {
+      var c = k[i];
+      if (c in KNUM) cur = cur * 10 + KNUM[c];
+      else {
+        var u = c === "十" ? 10 : c === "百" ? 100 : c === "千" ? 1000 : 0;
+        total += (cur || 1) * u; cur = 0;
+      }
+    }
+    return total + cur;
+  }
+  var LAW_REF = /([\u4e00-\u9fff々]*)第([一二三四五六七八九十百千〇]+)条((?:の[一二三四五六七八九十百〇]+)*)/g;
+  var LAW_NAMES = { "所得税法": "所法", "所得税法施行令": "所令", "所得税法施行規則": "所規", "施行令": "所令", "施行規則": "所規" };
+  function lawTarget(prefix, own) {
+    if (!prefix) return own;
+    if (LAW_NAMES[prefix]) return LAW_NAMES[prefix];
+    var p = prefix.replace(/^[及並若又]+/, "");  // 「及び法」などの「及」を除く（「び」は仮名なので区切られる）
+    if (p === "法") return own === "所法" ? null : "所法";       // 施行令・施行規則の「法」は所得税法
+    if (p === "令") return own === "所規" ? "所令" : null;       // 施行規則の「令」は所得税法施行令
+    if (p === "規則") return own === "所規" ? null : "所規";
+    return null;  // ほかの法令（学校教育法など）や「同法」はリンクにしない
+  }
+  // 「第四条第一項（内廷費）及び第六条」のように、直前の条とつながっているかを見る
+  var LAW_GAP = /^(?:（[^（）]*）|第[一二三四五六七八九十百千]+(?:項|号)|[、・]|及び|並びに|又は|若しくは|から|まで)*$/;
+  function linkLaw(root, own) {
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+    while (walker.nextNode()) if (!walker.currentNode.parentNode.closest("a")) nodes.push(walker.currentNode);
+    nodes.forEach(function (node) {
+      var t = node.nodeValue, out = "", last = 0, hit = false, m, prevEnd = -1, prevLaw;
+      LAW_REF.lastIndex = 0;
+      while ((m = LAW_REF.exec(t))) {
+        var prefix = m[1], law;
+        if (!prefix && t[m.index - 1] === "）") {
+          // 「金融商品取引法（昭和二十三年法律第二十五号）第二条」のように、法令名の後ろに括弧書きがあるとき
+          var depth = 0, j = m.index - 1;
+          for (; j >= 0; j--) { if (t[j] === "）") depth++; else if (t[j] === "（" && --depth === 0) break; }
+          var before = t.slice(0, Math.max(j, 0)).match(/[\u4e00-\u9fff々]*$/);
+          prefix = before ? before[0] : "";
+        }
+        if (!prefix && prevEnd >= 0 && LAW_GAP.test(t.slice(prevEnd, m.index))) law = prevLaw;
+        else law = lawTarget(prefix, own);
+        prevEnd = m.index + m[0].length; prevLaw = law;
+        if (!law) continue;
+        var num = String(kanjiNum(m[2])) + (m[3] ? m[3].split("の").slice(1).map(function (x) { return "_" + kanjiNum(x); }).join("") : "");
+        var id = { "所法": "lw-h", "所令": "lw-r", "所規": "lw-k" }[law] + num;
+        if (!BY_ID[id]) continue;
+        var start = m.index + m[1].length;
+        out += esc(t.slice(last, start)) + '<a href="#' + id + '" data-jump="' + id + '" title="' + esc(BY_ID[id].label + " " + BY_ID[id].term) + '">' + esc(t.slice(start, m.index + m[0].length)) + "</a>";
+        last = m.index + m[0].length; hit = true;
+      }
+      if (!hit) return;
+      var span = document.createElement("span");
+      span.innerHTML = out + esc(t.slice(last));
+      node.parentNode.replaceChild(span, node);
+    });
+  }
+
   // ---- 描画 ----
   function catStyle(id) { return "--c: var(--c-" + CAT[id].color + ")"; }
 
@@ -983,6 +1045,7 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
       "<p>この内容は国税庁ホームページの" + (it.kind === "tsutatsu" ? "法令解釈通達" : it.kind === "kiji" || it.kind === "zeigakuhyo" ? it.srcLabel : "タックスアンサー") +
       (it.kind === "zeiritsu" ? "をもとに整理したものです（各行の出典の文言と照合しています）。" : "を転載・整形したものです。")) + "最新の内容はリンク先で確認してください。</p></div>";
     detailEl.innerHTML = h;
+    if (it.kind === "horei") Array.prototype.forEach.call(detailEl.querySelectorAll(".body"), function (el) { linkLaw(el, it.label.slice(0, 2)); });
     markIn(detailEl.querySelector("h2"), toks);
     if (it.yomi) markIn(detailEl.querySelector(".yomi"), toks);
     Array.prototype.forEach.call(detailEl.querySelectorAll(".body, .related, .meta"), function (el) { markIn(el, toks); });
