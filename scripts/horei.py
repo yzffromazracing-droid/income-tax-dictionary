@@ -19,6 +19,8 @@ LAWS = [
     ("sekorei", "所得税法施行令", "340CO0000000096", "所令"),
     ("sekokisoku", "所得税法施行規則", "340M50000040011", "所規"),
 ]
+# 項目IDに使う略号（URL の # に漢字を使わない）。検索ページの条文番号のリンクも同じ略号を使う
+ID_PREFIX = {"所法": "lw-h", "所令": "lw-r", "所規": "lw-k"}
 # 条の上の階層（編・章・節・款・目）と、e-Gov の表示ページのアンカーでの略号
 LEVELS = [("Part", "PartTitle", "Pa"), ("Chapter", "ChapterTitle", "Ch"), ("Section", "SectionTitle", "Se"),
           ("Subsection", "SubsectionTitle", "Ss"), ("Division", "DivisionTitle", "Di")]
@@ -184,7 +186,7 @@ def search_items(laws):
     for l in laws:
         for a in l["articles"]:
             items.append({
-                "id": f"lw-{l['short']}{a['num']}", "cat": "horei", "sub": l["id"],
+                "id": ID_PREFIX[l["short"]] + a["num"], "cat": "horei", "sub": l["id"],
                 "sub2": [f"{l['id']}-p{a['part']}"] if a["part"] else [], "kind": "horei",
                 "term": a["title"] + ("　" + a["caption"] if a["caption"] else ""),
                 "label": l["short"] + num_label(a["num"]), "group": a["group"] or l["name"], "section": a["section"],
