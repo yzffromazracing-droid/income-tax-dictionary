@@ -776,7 +776,8 @@ def render_search_page(result, yomi_pairs, extra_items):
                         "subtabs": [{"id": t["id"], "name": t["name"],
                                      "children": [{"id": c["id"], "name": c["name"]} for c in t.get("children", [])]}
                                     for t in conf.get("subtabs", [])]}
-                       for c, conf in zip(result["categories"], CATEGORIES)] + [KIJI_TAB, TSUTATSU_TAB],
+                       for c, conf in zip(result["categories"], CATEGORIES)] + [KIJI_TAB, TSUTATSU_TAB] +
+                      ([__import__("horei").tab(result["horei"])] if result.get("horei") else []),
         "items": search_items(result) + extra_items,
         # ひらがな入力を漢字表記に置き換えるための読み辞書（漢字を含む語のみ）
         "yomi": [[s, r] for s, r in yomi_pairs if KANJI.search(s) or re.search(r"[A-Za-z]", s)],
@@ -800,7 +801,7 @@ def main():
     DOCS.mkdir(exist_ok=True)
     result = {
         "title": "所得税区分辞書",
-        "source": "国税庁 タックスアンサー（よくある税の質問）所得税・法令解釈通達",
+        "source": "国税庁 タックスアンサー（よくある税の質問）所得税・法令解釈通達、e-Gov法令検索",
         "source_url": BASE + "/taxes/shiraberu/taxanswer/code/index.htm",
         "generated_at": datetime.date.today().isoformat(),
         "categories": [],
@@ -877,6 +878,13 @@ def main():
     (DOCS / "tsutatsu-sochiho.md").write_text(tsutatsu.render_sochiho_md(sochiho), encoding="utf-8")
     print(f"通達: 基本通達 {len(kihon)} 項目、個別通達 {len(kobetsu)} 項目、措置法通達 {len(sochiho)} 項目", file=sys.stderr)
 
+    import horei
+    laws = horei.build(args.refresh)
+    result["horei"] = laws
+    for law in laws:
+        (DOCS / f"horei-{law['id']}.md").write_text(horei.render_md(law), encoding="utf-8")
+    print("法令: " + "、".join(f"{law['name']} {len(law['articles'])} 条" for law in laws), file=sys.stderr)
+
     import kiji
     taxanswer = kiji.build_taxanswer(args.refresh)
     shitsugi = kiji.build_shitsugi(args.refresh)
@@ -904,7 +912,8 @@ def main():
     (DATA / "income_tax_dictionary.json").write_text(
         json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     render_search_page(result, yomi_pairs, zeiritsu_search_items(keisan, "keisan") + zeiritsu_search_items(zeiritsu) + zeigakuhyo.search_items(tables) +
-                       kiji.search_items(taxanswer, shitsugi) + tsutatsu.search_items(kihon, kobetsu, sochiho))
+                       kiji.search_items(taxanswer, shitsugi) + tsutatsu.search_items(kihon, kobetsu, sochiho) +
+                       horei.search_items(laws))
 
 
 if __name__ == "__main__":
