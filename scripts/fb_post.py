@@ -347,7 +347,7 @@ def resolve_token(page_id, token):
     return token
 
 
-def publish(date_str, dry_run=False, deadline=None):
+def publish(date_str, dry_run=False, deadline=None, earliest=None):
     meta_path = POSTS / f"{date_str}.json"
     done_path = POSTS / f"{date_str}.done.json"
     if not meta_path.exists():
@@ -360,6 +360,10 @@ def publish(date_str, dry_run=False, deadline=None):
     now = datetime.datetime.now(JST)
     if deadline is not None and not dry_run and (now.date().isoformat() != date_str or now.hour >= deadline):
         print(f"いまは {now:%Y-%m-%d %H:%M}（日本時間）で、{date_str} の {deadline} 時を過ぎたため投稿しません（時刻実行の遅れ）。")
+        return
+    if earliest and not dry_run and now.strftime("%Y-%m-%d %H:%M") < f"{date_str} {earliest}":
+        # 前の日の時刻実行が遅れて朝に動いたときなど、投稿時刻より前には投稿しない
+        print(f"いまは {now:%Y-%m-%d %H:%M}（日本時間）で、{date_str} の {earliest} より前のため投稿しません。")
         return
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     png = POSTS / meta["image"]
@@ -407,6 +411,7 @@ def main():
     ap.add_argument("command", choices=["prepare", "publish", "check", "show"])
     ap.add_argument("--date", help="YYYY-MM-DD（日本時間。既定は prepare が明日、ほかは今日）")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--earliest", help="publish：投稿日のこの時刻（日本時間 HH:MM）より前は投稿しない")
     ap.add_argument("--deadline", type=int, help="publish：投稿日のこの時（日本時間）を過ぎたら投稿しない（24 ならその日のうち）")
     ap.add_argument("--online", action="store_true", help="check で URL の出典も取得して照合する")
     args = ap.parse_args()
@@ -414,7 +419,7 @@ def main():
     date = datetime.date.fromisoformat(args.date) if args.date else (
         today + datetime.timedelta(days=1) if args.command == "prepare" else today)
     if args.command == "publish":
-        publish(date.isoformat(), args.dry_run, args.deadline)
+        publish(date.isoformat(), args.dry_run, args.deadline, args.earliest)
         return
     items = load_items()
     calendar, topics = load_topics(items, online=args.online or args.command == "prepare")
