@@ -285,17 +285,18 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
   "use strict";
   var DATA = JSON.parse(document.getElementById("dict-data").textContent);
   var CATS = DATA.categories;
-  // 上のタブは「辞書｜国税庁の記事｜通達」。税率・非課税〜税額控除は辞書タブの中だけにあり、
+  // 上のタブは「辞書｜通達｜国税庁の記事」。税率・非課税〜税額控除は辞書タブの中だけにあり、
   // 辞書タブの下のタブ（d-<カテゴリ>）→ そのカテゴリの下のタブ → さらに下のタブ と絞り込む
   var KEISAN = { id: "keisan", name: "計算の仕方", color: "keisan", subtabs: [] };
   var ZEIRITSU = { id: "zeiritsu", name: "税率", color: "zeiritsu", subtabs: [] };
   var ALLCATS = [KEISAN, ZEIRITSU].concat(CATS);
-  var TOP_IDS = ["kiji", "tsutatsu"];
+  var TOP_IDS = ["tsutatsu", "kiji"];
   var DICT = { id: "dict", name: "辞書", color: "dict",
     // 国税庁の記事・通達は上のタブにあるので、辞書タブの下のタブには出さない（項目は「全体」に含める）
     subtabs: ALLCATS.filter(function (c) { return TOP_IDS.indexOf(c.id) < 0; })
       .map(function (c) { return { id: "d-" + c.id, name: c.name, children: [] }; }) };
-  var TABS = [DICT].concat(CATS.filter(function (c) { return TOP_IDS.indexOf(c.id) >= 0; }));
+  // 上のタブは「辞書｜通達｜国税庁の記事」の順
+  var TABS = [DICT].concat(TOP_IDS.map(function (id) { return CATS.filter(function (c) { return c.id === id; })[0]; }));
   var CAT = {};
   [DICT].concat(ALLCATS).forEach(function (c) { CAT[c.id] = c; });
   var CAT_ORDER = {};
