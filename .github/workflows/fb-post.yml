@@ -3,7 +3,7 @@ name: 所得税豆知識 Facebook 投稿
 # 毎日 10:57（日本時間。毎時0分は混雑で遅れやすいのでずらしている）に、
 # main にある posts/今日の日付.json（前日に確認してマージした投稿案）を Facebook ページに投稿する。
 # GitHub の時刻実行は遅れたり飛ばされたりするので、11:37・12:17 にも予備で動かす。
-# 投稿すると posts/日付.done.json を main に残し、2回目以降は投稿しない。時刻実行が遅れても、その日のうちなら投稿する（日付が変わったら投稿しない）。
+# 投稿すると posts/日付.done.json を main に残し、2回目以降は投稿しない。時刻実行が遅れても、その日の10:57から日付が変わるまでなら投稿する。
 # 投稿案がない日は投稿しない。消費税豆知識（consumption-tax-dictionary）と同じページ・同じトークンを使う。
 on:
   schedule:
@@ -49,7 +49,8 @@ jobs:
           # 投稿案と投稿済みの印は、いつも main の最新を見る。
           git fetch -q origin main && git checkout -q FETCH_HEAD -- posts
           DEADLINE=""
-          [ "${{ github.event_name }}" = "schedule" ] && DEADLINE="--deadline=24"
+          # 時刻実行は、その日の 10:57 から日付が変わるまでだけ投稿する（遅れた前日の実行が朝に投稿しないように）
+          [ "${{ github.event_name }}" = "schedule" ] && DEADLINE="--deadline=24 --earliest=10:57"
           python3 scripts/fb_post.py publish --date="$DATE" $DEADLINE ${{ inputs.dry_run && '--dry-run' || '' }}
           # 今回投稿して印ができたとき（main にはまだ印がないとき）だけ、印を main に残す。
           if [ -f "posts/$DATE.done.json" ] && ! git cat-file -e "FETCH_HEAD:posts/$DATE.done.json" 2>/dev/null; then
