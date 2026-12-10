@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -121,7 +122,7 @@ def load_topics(items, online=False):
     cfg = json.loads(TOPICS.read_text(encoding="utf-8"))
     d = json.loads(DICT.read_text(encoding="utf-8"))
     pages = {e["code"]: e for e in d["kiji"]["taxanswer"]}
-    fetched, errors, topics = {}, [], {}
+    fetched, errors, topics, unverified = {}, [], {}, set()
     for tid, t in cfg["topics"].items():
         bullets = []
         for b in t["bullets"]:
@@ -130,8 +131,15 @@ def load_topics(items, online=False):
                 body = _plain(pages[src]["content_md"]) if src in pages else None
             elif online:
                 if t["url"] not in fetched:
-                    fetched[t["url"]] = _fetch_text(t["url"])
-                body = fetched[t["url"]]
+                    try:
+                        fetched[t["url"]] = _fetch_text(t["url"])
+                    except (urllib.error.URLError, TimeoutError, OSError) as e:
+                        # 国税庁のページが一時的に開けなくても、そのテーマを使わない日の投稿案は作れるようにする
+                        print(f"注意：{t['url']} を取得できませんでした（{e}）。{tid} は照合していません。", file=sys.stderr)
+                        fetched[t["url"]] = None
+                body = fetched[t["url"]] or ""
+                if fetched[t["url"]] is None:
+                    unverified.add(tid)
             else:
                 body = ""  # URL の出典は --online のときだけ照合する
             if body is not None and body != "" and _plain(b["quote"]) not in body:
@@ -144,7 +152,8 @@ def load_topics(items, online=False):
         url = t.get("url") or (pages[codes[0]]["source_url"] if codes and codes[0] in pages else "")
         link_id = f"ta-{pages[codes[0]]['folder']}{codes[0]}" if codes and codes[0] in pages else ""
         topics[tid] = {"id": link_id, "term": t["term"], "category": t["category"], "summary": "",
-                       "bullets": bullets, "source": source, "url": url, "seasonal": True}
+                       "bullets": bullets, "source": source, "url": url, "seasonal": True,
+                       "unverified": tid in unverified}
     by_id = {it["id"]: it for it in items}
     for month, ids in cfg["calendar"].items():
         for i in ids:
@@ -391,6 +400,8 @@ def publish(date_str, dry_run=False, deadline=None, earliest=None):
 
 def prepare(date, items, calendar, topics, site_url):
     it = pick(date, items, calendar, topics)
+    if it.get("unverified"):
+        raise SystemExit(f"{date} のテーマ「{it['term']}」の出典を取得できず、文言を照合できないため投稿案を作りません。時間をおいてやり直してください。")
     POSTS.mkdir(exist_ok=True)
     stem = date.isoformat()
     message = build_message(it, site_url)
