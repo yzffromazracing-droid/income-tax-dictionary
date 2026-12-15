@@ -219,6 +219,18 @@
 
 （注2）不動産所得の金額、事業所得の金額、山林所得の金額から順次控除します。
 
+【令和9年分の青色申告特別控除に係る留意事項】
+
+令和9年分（令和10年1月1日以後に法定納期限が到来する所得税）の確定申告から青色申告特別控除の適用要件および控除額が変更となります。
+詳しくは、[こちら](https://www.nta.go.jp/taxes/shiraberu/shinkoku/kojin_jigyo/index.htm#pamphlet)の【令和9年分確定申告から】の各種リーフレットをご覧ください。
+
+（参考）
+青色申告特別控除の適用要件等の判定に当たっては、以下の資料をご活用ください。
+
+- [青色申告特別控除の適用判定フローチャート](https://www.nta.go.jp/taxes/shiraberu/shinkoku/kojin_jigyo/0026011-122.pdf)
+- [優良な電子帳簿に係る青色申告特別控除75万円の要件判定チェックシート](https://www.nta.go.jp/law/joho-zeikaishaku/sonota/jirei/pdf/0026011-062_01.pdf)
+- [デジタルシームレス保存に係る青色申告特別控除75万円の要件判定チェックシート](https://www.nta.go.jp/law/joho-zeikaishaku/sonota/jirei/pdf/0026011-062_04.pdf)
+
 #### 対象者または対象物
 
 青色申告者
