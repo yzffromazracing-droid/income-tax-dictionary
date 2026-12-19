@@ -198,7 +198,7 @@ def build_message(it, site_url=SITE_URL):
     lines.append("■ ポイント")
     lines += [f"・{b['text']}" for b in it["bullets"]]
     lines += ["", f"出典：{it['source']}"] + ([it["url"]] if it["url"] else [])
-    lines += ["", DISCLAIMER, "", "ホームページ：", HOMEPAGE, "", f"#所得税豆知識 #所得税 #{NAMES[it['category']]} #税金"]
+    lines += ["", DISCLAIMER, "", "HPアドレス：", HOMEPAGE, "", f"#所得税豆知識 #所得税 #{NAMES[it['category']]} #税金"]
     return "\n".join(lines)
 
 
