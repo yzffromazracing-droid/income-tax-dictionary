@@ -45,6 +45,8 @@ COLORS = {"zeiritsu": "#0b6aa2", "hikazei": "#0b7466", "shotoku-kubun": "#1f4d8c
 NAMES = {"zeiritsu": "税率", "hikazei": "非課税", "shotoku-kubun": "所得区分", "aoiro": "青色申告",
          "shotoku-kojo": "所得控除", "nenmatsu": "年末調整", "zeigaku-kojo": "税額控除"}
 DISCLAIMER = "※一般的な情報です。個別の判断は国税庁の出典や税理士にご確認ください。"
+# 投稿の最後に載せる、ページの持ち主のホームページ
+HOMEPAGE = "https://yzffromazracing-droid.github.io/azuma-tax-account-cyberoffice/"
 
 
 def _plain(s):
@@ -196,7 +198,7 @@ def build_message(it, site_url=SITE_URL):
     lines.append("■ ポイント")
     lines += [f"・{b['text']}" for b in it["bullets"]]
     lines += ["", f"出典：{it['source']}"] + ([it["url"]] if it["url"] else [])
-    lines += ["", DISCLAIMER, "", f"#所得税豆知識 #所得税 #{NAMES[it['category']]} #税金"]
+    lines += ["", DISCLAIMER, "", "ホームページ：", HOMEPAGE, "", f"#所得税豆知識 #所得税 #{NAMES[it['category']]} #税金"]
     return "\n".join(lines)
 
 
