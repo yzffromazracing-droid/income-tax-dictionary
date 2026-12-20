@@ -49,6 +49,7 @@ NENMATSU_EXAMPLES = DATA / "nenmatsu_examples.json"
 ZEIGAKUHYO = DATA / "zeigakuhyo.json"
 ZEIRITSU = DATA / "zeiritsu.json"
 KEISAN = DATA / "keisan.json"
+ZEISEI = DATA / "zeisei_kaisei.json"  # scripts/zeisei.py が作る（税制改正タブ）
 NISA_EXAMPLES = DATA / "nisa_examples.json"
 CAT_COLORS = {"hikazei": "hikazei", "shotoku-kubun": "kubun", "aoiro": "aoiro",
               "shotoku-kojo": "shotoku", "nenmatsu": "nenmatsu", "zeigaku-kojo": "zeigaku", "tsutatsu": "tsutatsu"}
@@ -763,6 +764,21 @@ def render_zeiritsu_md(items, title="税率", lead="所得税の税率"):
     return "\n".join(lines).rstrip() + "\n"
 
 
+def zeisei_tab(z):
+    return {"id": "kaisei", "name": "税制改正", "color": "kaisei",
+            "subtabs": [{"id": t["id"], "name": t["name"], "children": []} for t in z["subtabs"]]}
+
+
+def zeisei_search_items(z):
+    """税制改正タブの項目（data/zeisei_kaisei.json）。"""
+    src = z["source"]
+    return [{"id": it["id"], "cat": "kaisei", "sub": it["sub"], "kind": "kaisei", "term": it["term"],
+             "label": "・".join(x for x in [it["tax"], it["kind"]] if x), "group": it["group"], "summary": "",
+             "md": it["md"], "url": src["pdf"], "asOf": f"{src['date']}（{src['status']}）",
+             "srcLabel": "税制改正大綱", "srcTitle": f"{src['publisher']}「{src['title']}」（{src['date']}）"}
+            for it in z["items"]]
+
+
 def render_search_page(result, yomi_pairs, extra_items):
     """1ファイルで動く検索ページ（docs/index.html）を生成する。"""
     as_of = next((c["overview"]["as_of"] for c in result["categories"] if c["overview"]["as_of"]), "")
@@ -777,6 +793,7 @@ def render_search_page(result, yomi_pairs, extra_items):
                                      "children": [{"id": c["id"], "name": c["name"]} for c in t.get("children", [])]}
                                     for t in conf.get("subtabs", [])]}
                        for c, conf in zip(result["categories"], CATEGORIES)] + [KIJI_TAB, TSUTATSU_TAB] +
+                      ([zeisei_tab(result["zeisei"])] if result.get("zeisei") else []) +
                       ([__import__("horei").tab(result["horei"])] if result.get("horei") else []),
         "items": search_items(result) + extra_items,
         # ひらがな入力を漢字表記に置き換えるための読み辞書（漢字を含む語のみ）
@@ -885,6 +902,10 @@ def main():
         (DOCS / f"horei-{law['id']}.md").write_text(horei.render_md(law), encoding="utf-8")
     print("法令: " + "、".join(f"{law['name']} {len(law['articles'])} 条" for law in laws), file=sys.stderr)
 
+    if ZEISEI.exists():
+        result["zeisei"] = json.loads(ZEISEI.read_text(encoding="utf-8"))
+        print(f"税制改正（速報）: {len(result['zeisei']['items'])} 項目", file=sys.stderr)
+
     import kiji
     taxanswer = kiji.build_taxanswer(args.refresh)
     shitsugi = kiji.build_shitsugi(args.refresh)
@@ -913,7 +934,7 @@ def main():
         json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     render_search_page(result, yomi_pairs, zeiritsu_search_items(keisan, "keisan") + zeiritsu_search_items(zeiritsu) + zeigakuhyo.search_items(tables) +
                        kiji.search_items(taxanswer, shitsugi) + tsutatsu.search_items(kihon, kobetsu, sochiho) +
-                       horei.search_items(laws))
+                       horei.search_items(laws) + (zeisei_search_items(result["zeisei"]) if result.get("zeisei") else []))
 
 
 if __name__ == "__main__":
