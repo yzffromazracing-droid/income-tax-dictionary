@@ -1004,7 +1004,7 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
       (it.section ? "<span>" + esc(it.section) + "</span>" : "") + "</div>";
     h += "<h2>" + esc(it.term) + "</h2>";
     if (it.yomi) h += '<p class="yomi">' + esc(it.yomi) + "</p>";
-    if (it.alias) h += '<dl class="meta"><dt>通称</dt><dd>' + esc(it.alias) + "</dd></dl>";
+    if (it.alias && it.kind !== "horei") h += '<dl class="meta"><dt>通称</dt><dd>' + esc(it.alias) + "</dd></dl>";
     else h += '<div class="rule"></div>';
     if (it.kind === "kaisei") h += '<p class="zh-lead"><span class="pill">' + esc(it.badge) + "</span> " + esc(it.srcTitle) + "より。" + esc(it.note) + "</p>";
     if (it.kind === "zeiritsu") {

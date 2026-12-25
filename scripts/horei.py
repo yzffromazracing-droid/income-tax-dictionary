@@ -181,6 +181,15 @@ def tab(laws):
             "subtabs": [{"id": l["id"], "name": l["name"], "children": l["parts"]} for l in laws]}
 
 
+def ref_alias(law, a):
+    """条の呼び方（所得税法第28条・所法28条・所得税法第二十八条など）。算用数字や略称で検索しても条が出るようにする。"""
+    head, *rest = a["num"].split("_")
+    arabic = f"{head}条" + "".join(f"の{r}" for r in rest)
+    forms = [f"{law['name']}第{arabic}", f"{law['name']}{arabic}", f"{law['short']}{arabic}",
+             f"{law['short']}第{arabic}", f"{law['name']}{a['title']}", f"{law['short']}{a['title']}"]
+    return " ".join(forms)
+
+
 def search_items(laws):
     items = []
     for l in laws:
@@ -189,7 +198,8 @@ def search_items(laws):
                 "id": ID_PREFIX[l["short"]] + a["num"], "cat": "horei", "sub": l["id"],
                 "sub2": [f"{l['id']}-p{a['part']}"] if a["part"] else [], "kind": "horei",
                 "term": a["title"] + ("　" + a["caption"] if a["caption"] else ""),
-                "label": l["short"] + num_label(a["num"]), "group": a["group"] or l["name"], "section": a["section"],
+                "label": l["short"] + num_label(a["num"]), "alias": ref_alias(l, a),
+                "group": a["group"] or l["name"], "section": a["section"],
                 "summary": "", "md": a["content_md"], "url": a["source_url"], "asOf": l["as_of"],
                 "srcLabel": "e-Gov法令検索", "srcTitle": f"{l['name']}（{l['law_num']}）{a['title']}",
             })
