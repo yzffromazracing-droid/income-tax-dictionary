@@ -1,6 +1,8 @@
-"""法令タブ：所得税法・所得税法施行令・所得税法施行規則を e-Gov 法令API（v2）から取得し、条ごとに整理する。
+"""法令タブ：所得税法・所得税法施行令・所得税法施行規則と、租税特別措置法・同施行令・同施行規則の所得税の部分を
+e-Gov 法令API（v2）から取得し、条ごとに整理する。
 
   本則（MainProvision）の条を対象にする。附則・別表は含めない。
+  租税特別措置法・同施行令・同施行規則は、第一章 総則と第二章 所得税法の特例だけを入れる。
   取得したデータは .cache/egov/<法令ID>.json に保存し、--refresh のときだけ取り直す。
 """
 
@@ -13,14 +15,19 @@ from build_dictionary import CACHE
 API = "https://laws.e-gov.go.jp/api/2/law_data/{}?law_full_text_format=json"
 VIEW = "https://laws.e-gov.go.jp/law/{}"
 
-# (タブのID, 法令名, 法令ID, 略称)
+# (タブのID, 法令名, 法令ID, 略称, 入れる章（None ならすべて）)
 LAWS = [
-    ("shotokuzeiho", "所得税法", "340AC0000000033", "所法"),
-    ("sekorei", "所得税法施行令", "340CO0000000096", "所令"),
-    ("sekokisoku", "所得税法施行規則", "340M50000040011", "所規"),
+    ("shotokuzeiho", "所得税法", "340AC0000000033", "所法", None),
+    ("sekorei", "所得税法施行令", "340CO0000000096", "所令", None),
+    ("sekokisoku", "所得税法施行規則", "340M50000040011", "所規", None),
+    ("sochiho", "租税特別措置法", "332AC0000000026", "措法", {"1", "2"}),
+    ("sochirei", "租税特別措置法施行令", "332CO0000000043", "措令", {"1", "2"}),
+    ("sochikisoku", "租税特別措置法施行規則", "332M50000040015", "措規", {"1", "2"}),
 ]
 # 項目IDに使う略号（URL の # に漢字を使わない）。検索ページの条文番号のリンクも同じ略号を使う
-ID_PREFIX = {"所法": "lw-h", "所令": "lw-r", "所規": "lw-k"}
+ID_PREFIX = {"所法": "lw-h", "所令": "lw-r", "所規": "lw-k", "措法": "lw-sh", "措令": "lw-sr", "措規": "lw-sk"}
+# 検索用の別の呼び方（「措置法第41条」など）
+ALT_NAMES = {"措法": ["措置法"], "措令": ["措置法施行令"], "措規": ["措置法施行規則"]}
 # 条の上の階層（編・章・節・款・目）と、e-Gov の表示ページのアンカーでの略号
 LEVELS = [("Part", "PartTitle", "Pa"), ("Chapter", "ChapterTitle", "Ch"), ("Section", "SectionTitle", "Se"),
           ("Subsection", "SubsectionTitle", "Ss"), ("Division", "DivisionTitle", "Di")]
@@ -141,12 +148,15 @@ def _parts(law):
 
 def build(refresh=False):
     laws = []
-    for key, name, law_id, short in LAWS:
+    for key, name, law_id, short, chapters in LAWS:
         data = fetch(law_id, refresh)
         rev = data["revision_info"]
         caption, articles, parts = "", [], []
         for art, path in _parts(data):
             num = art.get("attr", {}).get("Num", "")
+            chapter = next((p for p in path if p[0] == "Chapter"), None)
+            if chapters and (not chapter or chapter[1] not in chapters):
+                continue
             cap = _text(_first(art, "ArticleCaption") or {"tag": "x", "children": []}).strip()
             if cap:
                 caption = cap  # 見出しは、続く見出しのない条にもかかる
@@ -154,7 +164,8 @@ def build(refresh=False):
             md = article_md(art)
             if not md or md in ("削除",) or re.fullmatch(r"削除", md):
                 continue
-            part = next((p for p in path if p[0] == "Part"), None)
+            # 下の段のタブは編（編のない法令は章）
+            part = next((p for p in path if p[0] == "Part"), None) or chapter
             if part and (not parts or parts[-1][0] != part[1]):
                 parts.append((part[1], re.sub(r"\s+", " ", part[2])))
             anchor = "Mp-" + "-".join(f"{dict((t, a) for t, _, a in LEVELS)[t]}_{n}" for t, n, _ in path) + \
@@ -187,6 +198,8 @@ def ref_alias(law, a):
     arabic = f"{head}条" + "".join(f"の{r}" for r in rest)
     forms = [f"{law['name']}第{arabic}", f"{law['name']}{arabic}", f"{law['short']}{arabic}",
              f"{law['short']}第{arabic}", f"{law['name']}{a['title']}", f"{law['short']}{a['title']}"]
+    for alt in ALT_NAMES.get(law["short"], []):
+        forms += [f"{alt}第{arabic}", f"{alt}{arabic}"]
     return " ".join(forms)
 
 

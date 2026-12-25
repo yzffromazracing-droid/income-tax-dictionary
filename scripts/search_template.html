@@ -404,6 +404,7 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
       else if (n.yomi.indexOf(t) === 0) hit += 22;
       else if (t.length >= 2 && n.yomi.indexOf(t) >= 0) hit += 16;
       if (anyIn(n.alias, alts)) hit += 14;
+      if (n.alias && (" " + n.alias + " ").indexOf(" " + t + " ") >= 0) hit += 30;  // 「所法28条」など、呼び方そのものと一致
       if (n.code.indexOf(t) >= 0) hit += 14;
       if (n.law.indexOf(t) >= 0) hit += 6;
       if (anyIn(n.group, alts)) hit += 4;
@@ -554,14 +555,19 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
     return total + cur;
   }
   var LAW_REF = /([\u4e00-\u9fff々]*)第([一二三四五六七八九十百千〇]+)条((?:の[一二三四五六七八九十百〇]+)*)/g;
-  var LAW_NAMES = { "所得税法": "所法", "所得税法施行令": "所令", "所得税法施行規則": "所規", "施行令": "所令", "施行規則": "所規" };
+  var LAW_NAMES = { "所得税法": "所法", "所得税法施行令": "所令", "所得税法施行規則": "所規",
+    "租税特別措置法": "措法", "租税特別措置法施行令": "措令", "租税特別措置法施行規則": "措規" };
+  var LAW_ID = { "所法": "lw-h", "所令": "lw-r", "所規": "lw-k", "措法": "lw-sh", "措令": "lw-sr", "措規": "lw-sk" };
   function lawTarget(prefix, own) {
     if (!prefix) return own;
     if (LAW_NAMES[prefix]) return LAW_NAMES[prefix];
+    var fam = own.charAt(0);  // 「所」（所得税法の系統）か「措」（租税特別措置法の系統）
     var p = prefix.replace(/^[及並若又]+/, "");  // 「及び法」などの「及」を除く（「び」は仮名なので区切られる）
-    if (p === "法") return own === "所法" ? null : "所法";       // 施行令・施行規則の「法」は所得税法
-    if (p === "令") return own === "所規" ? "所令" : null;       // 施行規則の「令」は所得税法施行令
-    if (p === "規則") return own === "所規" ? null : "所規";
+    if (p === "施行令") return fam + "令";
+    if (p === "施行規則") return fam + "規";
+    if (p === "法") return own === fam + "法" ? null : fam + "法";       // 施行令・施行規則の「法」は同じ系統の法律
+    if (p === "令") return own === fam + "規" ? fam + "令" : null;       // 施行規則の「令」は同じ系統の施行令
+    if (p === "規則") return own === fam + "規" ? null : fam + "規";
     return null;  // ほかの法令（学校教育法など）や「同法」はリンクにしない
   }
   // 「第四条第一項（内廷費）及び第六条」のように、直前の条とつながっているかを見る
@@ -586,7 +592,7 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
         prevEnd = m.index + m[0].length; prevLaw = law;
         if (!law) continue;
         var num = String(kanjiNum(m[2])) + (m[3] ? m[3].split("の").slice(1).map(function (x) { return "_" + kanjiNum(x); }).join("") : "");
-        var id = { "所法": "lw-h", "所令": "lw-r", "所規": "lw-k" }[law] + num;
+        var id = LAW_ID[law] + num;
         if (!BY_ID[id]) continue;
         var start = m.index + m[1].length;
         out += esc(t.slice(last, start)) + '<a href="#' + id + '" data-jump="' + id + '" title="' + esc(BY_ID[id].label + " " + BY_ID[id].term) + '">' + esc(t.slice(start, m.index + m[0].length)) + "</a>";
