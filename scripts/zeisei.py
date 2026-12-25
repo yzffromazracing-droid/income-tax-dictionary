@@ -1,14 +1,13 @@
-"""税制改正タブ：令和9年度税制改正大綱（速報）の個人所得課税の部分を整理する。
+"""税制改正タブ：令和9年度税制改正の大綱（閣議決定）の個人所得課税の部分を整理する。
 
   python3 scripts/zeisei.py            # .cache の PDF を使う（なければ取得）
   python3 scripts/zeisei.py --refresh  # PDF を取り直す
 
-自由民主党・日本維新の会「令和9年度税制改正大綱」（令和8年12月18日）の PDF を取得し、pdftotext（poppler-utils）で
-文字にしてから、次の部分を項目に分けて data/zeisei_kaisei.json に書き出す。build_dictionary.py はこの JSON を読む。
-  - 第一 基本的考え方のうち、個人所得課税にかかわる項目
-  - 第二 一 個人所得課税（金融・証券税制、住宅・土地税制、租税特別措置等、その他）の各措置
-  - 第三 検討事項のうち、個人所得課税にかかわる項目
-閣議決定後に財務省が大綱を公表したら、そちらに差し替える。
+財務省が公表した「令和9年度税制改正の大綱」（令和8年12月25日閣議決定）の PDF を取得し、pdftotext（poppler-utils）で
+文字にしてから、一 個人所得課税（金融・証券税制、住宅・土地税制、租税特別措置等、その他）の各措置を項目に分けて
+data/zeisei_kaisei.json に書き出す。build_dictionary.py はこの JSON を読む。
+（閣議決定前は、自由民主党・日本維新の会の与党大綱（令和8年12月18日）から、基本的考え方・検討事項も含めて速報として作っていた。
+BASIC・STUDY に見出しを入れると、それらの部分も取り出す。）
 """
 
 import argparse
@@ -23,25 +22,24 @@ CACHE = ROOT / ".cache" / "zeisei"
 OUT = ROOT / "data" / "zeisei_kaisei.json"
 
 SOURCE = {
-    "title": "令和9年度税制改正大綱",
-    "publisher": "自由民主党・日本維新の会",
-    "date": "令和8年12月18日",
-    "page": "https://www.jimin.jp/news/policy/214884.html",
-    "pdf": "https://storage.jimin.jp/pdf/news/policy/214884_1.pdf",
-    "status": "速報（与党大綱）",
+    "title": "令和9年度税制改正の大綱",
+    "publisher": "財務省",
+    "date": "令和8年12月25日閣議決定",
+    "page": "https://www.mof.go.jp/tax_policy/tax_reform/outline/fy2027/index.html",
+    "pdf": "https://www.mof.go.jp/tax_policy/tax_reform/outline/fy2027/20261225taikou.pdf",
+    "status": "閣議決定",
+    "badge": "閣議決定",
+    "note": "今後の国会審議を経て法律等で定められます。",
 }
-# 第一 基本的考え方のうち、個人所得課税にかかわる項目の見出し（PDF の見出しの文言）
-BASIC = ["エンジェル税制の拡充・利便性向上等", "家事支援サービス・ベビーシッター税制の創設",
-         "新築マンションの投機的取引への対応", "人的控除をはじめとする各種控除のあり方についての検討",
-         "個人住民税における非課税限度額や基礎控除等の対応"]
-# 第三 検討事項のうち、個人所得課税にかかわる項目の番号
-STUDY = ["１", "２", "３"]
+# 基本的考え方・検討事項（与党大綱にある部分）の見出し。閣議決定の大綱にはないので空にしている
+BASIC = []
+STUDY = []
 MARKS = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮"
 
 
 def fetch(refresh=False):
     CACHE.mkdir(parents=True, exist_ok=True)
-    pdf, txt = CACHE / "taiko.pdf", CACHE / "taiko.txt"
+    pdf, txt = CACHE / "taikou_mof.pdf", CACHE / "taikou_mof.txt"
     if refresh or not pdf.exists():
         req = urllib.request.Request(SOURCE["pdf"], headers={"User-Agent": "income-tax-dictionary"})
         with urllib.request.urlopen(req, timeout=180) as r:
@@ -131,6 +129,8 @@ def parse_measures(lines):
 
 def parse_basic(lines):
     """第一 基本的考え方のうち、BASIC の見出しの項目。"""
+    if not BASIC:
+        return []
     # 目次の行（「- - -」を含む）を除いた本文の見出し
     start = next(i for i, l in enumerate(lines) if re.match(r"^第一\s+令和", l.strip()) and "- -" not in l)
     end = next(i for i, l in enumerate(lines) if i > start and re.match(r"^第二\s+令和", l.strip()) and "- -" not in l)
@@ -148,6 +148,8 @@ def parse_basic(lines):
 
 def parse_study(lines):
     """第三 検討事項のうち、STUDY の番号の項目。"""
+    if not STUDY:
+        return []
     start = max(i for i, l in enumerate(lines) if re.match(r"^第三\s+検討事項", l.strip()))
     body = _clean(lines[start + 1:])
     out = []
@@ -179,8 +181,8 @@ def build(refresh=False):
     for s in parse_study(lines):
         items.append({"id": f"kz-k{'１２３４５６７８９'.index(s['num']) + 1}", "sub": "kz-kento", "group": "検討事項", "term": headline("".join(s["lines"])),
                       "tax": "", "kind": "", "md": to_md(s["lines"])})
-    subtabs = [{"id": "kz-kihon", "name": "基本的考え方"}] + \
-              [{"id": v, "name": k} for k, v in SEC_IDS.items()] + [{"id": "kz-kento", "name": "検討事項"}]
+    subtabs = ([{"id": "kz-kihon", "name": "基本的考え方"}] if BASIC else []) + \
+              [{"id": v, "name": k} for k, v in SEC_IDS.items()] + ([{"id": "kz-kento", "name": "検討事項"}] if STUDY else [])
     return {"source": SOURCE, "subtabs": subtabs, "items": items}
 
 
@@ -193,7 +195,7 @@ def main():
     by = {}
     for it in data["items"]:
         by[it["sub"]] = by.get(it["sub"], 0) + 1
-    print("税制改正（速報）:", "、".join(f"{t['name']} {by.get(t['id'], 0)}" for t in data["subtabs"]))
+    print(f"税制改正（{SOURCE['status']}）:", "、".join(f"{t['name']} {by.get(t['id'], 0)}" for t in data["subtabs"]))
 
 
 if __name__ == "__main__":
