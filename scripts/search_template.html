@@ -1006,7 +1006,7 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
     if (it.yomi) h += '<p class="yomi">' + esc(it.yomi) + "</p>";
     if (it.alias) h += '<dl class="meta"><dt>通称</dt><dd>' + esc(it.alias) + "</dd></dl>";
     else h += '<div class="rule"></div>';
-    if (it.kind === "kaisei") h += '<p class="zh-lead"><span class="pill">速報</span> ' + esc(it.srcTitle) + "より。今後の国会審議などで変わることがあります。</p>";
+    if (it.kind === "kaisei") h += '<p class="zh-lead"><span class="pill">' + esc(it.badge) + "</span> " + esc(it.srcTitle) + "より。" + esc(it.note) + "</p>";
     if (it.kind === "zeiritsu") {
       h += zeiritsuHtml(it);
     } else if (it.kind === "zeigakuhyo") {
@@ -1043,7 +1043,7 @@ footer.wrap { padding-block: 0 32px; color: var(--muted); font-size: 12px; }
       return '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + "</a>";
     }).join("<br>") : '<a href="' + esc(it.url) + '" target="_blank" rel="noopener">' +
       esc(it.srcTitle || (it.code ? it.title : "No.2011 課税される所得と非課税所得")) + "</a>") + "</dd></dl>" +
-      (it.kind === "kaisei" ? "<p>この内容は" + esc(it.srcTitle) + "の個人所得課税の部分を転載・整形した速報です。閣議決定後、財務省の公表資料に差し替えます。" :
+      (it.kind === "kaisei" ? "<p>この内容は" + esc(it.srcTitle) + "の個人所得課税の部分を転載・整形したものです。" :
       it.kind === "horei" ? "<p>この内容は e-Gov法令検索の法令データ（本則）を転載・整形したものです。" :
       "<p>この内容は国税庁ホームページの" + (it.kind === "tsutatsu" ? "法令解釈通達" : it.kind === "kiji" || it.kind === "zeigakuhyo" ? it.srcLabel : "タックスアンサー") +
       (it.kind === "zeiritsu" ? "をもとに整理したものです（各行の出典の文言と照合しています）。" : "を転載・整形したものです。")) + "最新の内容はリンク先で確認してください。</p></div>";

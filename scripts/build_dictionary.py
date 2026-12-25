@@ -775,7 +775,8 @@ def zeisei_search_items(z):
     return [{"id": it["id"], "cat": "kaisei", "sub": it["sub"], "kind": "kaisei", "term": it["term"],
              "label": "・".join(x for x in [it["tax"], it["kind"]] if x), "group": it["group"], "summary": "",
              "md": it["md"], "url": src["pdf"], "asOf": f"{src['date']}（{src['status']}）",
-             "srcLabel": "税制改正大綱", "srcTitle": f"{src['publisher']}「{src['title']}」（{src['date']}）"}
+             "srcLabel": "税制改正大綱", "srcTitle": f"{src['publisher']}「{src['title']}」（{src['date']}）",
+             "badge": src.get("badge", "速報"), "note": src.get("note", "")}
             for it in z["items"]]
 
 
